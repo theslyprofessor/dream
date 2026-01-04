@@ -7,7 +7,7 @@ import {
   PolymorphicBelongsToOptions,
 } from '../../../types/associations/belongsTo.js'
 import { GlobalModelNameTableMap } from '../../../types/dream.js'
-import { DecoratorContext } from '../../DecoratorContextType.js'
+import { wrapFieldDecorator } from '../../helpers/decoratorAdapter.js'
 import { validatesImplementation } from '../validation/Validates.js'
 import {
   applyGetterAndSetter,
@@ -73,60 +73,54 @@ export default function BelongsTo<BaseInstance extends Dream, AssociationGlobalN
     withoutDefaultScopes,
   } = opts as any
 
-  return function (_: undefined, context: DecoratorContext) {
-    const key = context.name
+  return wrapFieldDecorator<BaseInstance>((target, key, dreamClass) => {
+    if (!dreamClass['globallyInitializingDecorators']) {
+      /**
+       * Modern Javascript applies implicit accessors to instance properties
+       * that don't have an accessor explicitly defined in the class definition.
+       * The instance accessors shadow prototype accessors.
+       * `addInitializer` is called by Decorators after an instance has been fully
+       * constructed. We leverage this opportunity to delete the instance accessors
+       * so that the prototype accessors applied by this decorator can be reached.
+       */
+      delete (target as any)[key]
+      return
+    }
 
-    context.addInitializer(function (this: BaseInstance) {
-      const target = this
-      const dreamClass: typeof Dream = target.constructor as typeof Dream
-      if (!dreamClass['globallyInitializingDecorators']) {
-        /**
-         * Modern Javascript applies implicit accessors to instance properties
-         * that don't have an accessor explicitly defined in the class definition.
-         * The instance accessors shadow prototype accessors.
-         * `addInitializer` is called by Decorators after an instance has been fully
-         * constructed. We leverage this opportunity to delete the instance accessors
-         * so that the prototype accessors applied by this decorator can be reached.
-         */
-        delete (this as any)[key]
-        return
-      }
+    if (Array.isArray(globalAssociationNameOrNames) && !polymorphic)
+      throw new ArrayTargetOnlyOnPolymorphicBelongsTo({ dreamClass, associationName: key })
 
-      if (Array.isArray(globalAssociationNameOrNames) && !polymorphic)
-        throw new ArrayTargetOnlyOnPolymorphicBelongsTo({ dreamClass, associationName: key })
+    const partialAssociation = associationPrimaryKeyAccessors(
+      {
+        modelCB: () => lookupModelByGlobalNameOrNames(globalAssociationNameOrNames as string | string[]),
+        globalAssociationNameOrNames,
+        type: 'BelongsTo',
+        as: key,
+        optional,
+        polymorphic,
+        primaryKeyOverride,
+        withoutDefaultScopes,
+      } as any,
+      dreamClass
+    )
 
-      const partialAssociation = associationPrimaryKeyAccessors(
-        {
-          modelCB: () => lookupModelByGlobalNameOrNames(globalAssociationNameOrNames as string | string[]),
-          globalAssociationNameOrNames,
-          type: 'BelongsTo',
-          as: key,
-          optional,
-          polymorphic,
-          primaryKeyOverride,
-          withoutDefaultScopes,
-        } as any,
-        dreamClass
-      )
+    const association = {
+      ...partialAssociation,
+      foreignKey() {
+        return finalForeignKey(foreignKey, dreamClass, partialAssociation)
+      },
+      foreignKeyTypeField() {
+        return foreignKeyTypeField(foreignKey, dreamClass, partialAssociation)
+      },
+    } as BelongsToStatement<any, any, any, any>
 
-      const association = {
-        ...partialAssociation,
-        foreignKey() {
-          return finalForeignKey(foreignKey, dreamClass, partialAssociation)
-        },
-        foreignKeyTypeField() {
-          return foreignKeyTypeField(foreignKey, dreamClass, partialAssociation)
-        },
-      } as BelongsToStatement<any, any, any, any>
+    if (!Object.getOwnPropertyDescriptor(dreamClass, 'associationMetadataByType'))
+      dreamClass['associationMetadataByType'] = blankAssociationsFactory(dreamClass)
+    ;(
+      dreamClass['associationMetadataByType']['belongsTo'] as BelongsToStatement<any, any, any, any>[]
+    ).push(association)
 
-      if (!Object.getOwnPropertyDescriptor(dreamClass, 'associationMetadataByType'))
-        dreamClass['associationMetadataByType'] = blankAssociationsFactory(dreamClass)
-      ;(
-        dreamClass['associationMetadataByType']['belongsTo'] as BelongsToStatement<any, any, any, any>[]
-      ).push(association)
-
-      applyGetterAndSetter(target, association, { isBelongsTo: true, foreignKeyBase: foreignKey })
-      if (!optional) validatesImplementation(target, key, 'requiredBelongsTo')
-    })
-  }
+    applyGetterAndSetter(target, association, { isBelongsTo: true, foreignKeyBase: foreignKey })
+    if (!optional) validatesImplementation(target, key, 'requiredBelongsTo')
+  })
 }

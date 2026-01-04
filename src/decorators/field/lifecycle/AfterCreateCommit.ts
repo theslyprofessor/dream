@@ -1,6 +1,6 @@
 import Dream from '../../../Dream.js'
 import { AfterHookOpts, HookStatement } from '../../../types/lifecycle.js'
-import { DecoratorContext } from '../../DecoratorContextType.js'
+import { createFieldDecorator } from '../../helpers/decoratorAdapter.js'
 import { blankHooksFactory } from './shared.js'
 
 /**
@@ -22,11 +22,9 @@ import { blankHooksFactory } from './shared.js'
  */
 
 export default function AfterCreateCommit<T extends Dream>(opts: AfterHookOpts<T> = {}): any {
-  return function (_: any, context: DecoratorContext) {
-    context.addInitializer(function (this: T) {
-      afterCreateCommitImplementation(this, context.name, opts)
-    })
-  }
+  return createFieldDecorator<T>((target, key) => {
+    afterCreateCommitImplementation(target, key, opts)
+  })
 }
 
 export function afterCreateCommitImplementation<T extends Dream>(

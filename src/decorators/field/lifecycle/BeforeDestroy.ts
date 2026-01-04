@@ -1,14 +1,12 @@
 import Dream from '../../../Dream.js'
 import { HookStatement } from '../../../types/lifecycle.js'
-import { DecoratorContext } from '../../DecoratorContextType.js'
+import { createFieldDecorator } from '../../helpers/decoratorAdapter.js'
 import { blankHooksFactory } from './shared.js'
 
 export default function BeforeDestroy(): any {
-  return function (_: any, context: DecoratorContext) {
-    context.addInitializer(function (this: Dream) {
-      beforeDestroyImplementation(this, context.name)
-    })
-  }
+  return createFieldDecorator<Dream>((target, key) => {
+    beforeDestroyImplementation(target, key)
+  })
 }
 
 export function beforeDestroyImplementation(target: Dream, key: string) {

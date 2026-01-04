@@ -1,14 +1,12 @@
 import Dream from '../../../Dream.js'
 import { BeforeHookOpts, HookStatement } from '../../../types/lifecycle.js'
-import { DecoratorContext } from '../../DecoratorContextType.js'
+import { createFieldDecorator } from '../../helpers/decoratorAdapter.js'
 import { blankHooksFactory } from './shared.js'
 
 export default function BeforeCreate<T extends Dream>(opts: BeforeHookOpts<T> = {}): any {
-  return function (_: any, context: DecoratorContext) {
-    context.addInitializer(function (this: T) {
-      beforeCreateImplementation(this, context.name, opts)
-    })
-  }
+  return createFieldDecorator<T>((target, key) => {
+    beforeCreateImplementation(target, key, opts)
+  })
 }
 
 export function beforeCreateImplementation<T extends Dream>(

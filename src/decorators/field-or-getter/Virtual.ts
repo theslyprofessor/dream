@@ -1,34 +1,23 @@
 import Dream from '../../Dream.js'
 import { OpenapiSchemaBodyShorthand, OpenapiShorthandPrimitiveTypes } from '../../types/openapi.js'
-import { DecoratorContext } from '../DecoratorContextType.js'
+import { createFieldDecorator } from '../helpers/decoratorAdapter.js'
 
 export default function Virtual(type: OpenapiShorthandPrimitiveTypes | OpenapiSchemaBodyShorthand): any {
-  return function (_: undefined, context: DecoratorContext) {
-    const key = context.name
+  return createFieldDecorator<Dream>((target, key, dreamClass) => {
+    if (!dreamClass['globallyInitializingDecorators']) return
 
-    context.addInitializer(function (this: Dream) {
-      const t: typeof Dream = this.constructor as typeof Dream
-      if (!t['globallyInitializingDecorators']) return
-
-      if (!Object.getOwnPropertyDescriptor(t, 'virtualAttributes')) {
-        // This pattern allows `virtualAttributes` on a base STI class and on
-        // child STI classes. The new `virtualAttributes` property will be created
-        // on the child STI class, but it will include all the `virtualAttributes`
-        // already declared on the base STI class.
-        t['virtualAttributes'] = [...t['virtualAttributes']]
-      }
-      ;(t['virtualAttributes'] as VirtualAttributeStatement[]).push({
-        property: key,
-        type,
-      } satisfies VirtualAttributeStatement)
-    })
-
-    if (context.kind === 'field') {
-      return function (this: Dream) {
-        return (this as any)[key]
-      }
+    if (!Object.getOwnPropertyDescriptor(dreamClass, 'virtualAttributes')) {
+      // This pattern allows `virtualAttributes` on a base STI class and on
+      // child STI classes. The new `virtualAttributes` property will be created
+      // on the child STI class, but it will include all the `virtualAttributes`
+      // already declared on the base STI class.
+      dreamClass['virtualAttributes'] = [...dreamClass['virtualAttributes']]
     }
-  }
+    ;(dreamClass['virtualAttributes'] as VirtualAttributeStatement[]).push({
+      property: key,
+      type,
+    } satisfies VirtualAttributeStatement)
+  })
 }
 
 export interface VirtualAttributeStatement {

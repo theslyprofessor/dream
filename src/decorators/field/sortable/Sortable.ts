@@ -1,7 +1,7 @@
 import Dream from '../../../Dream.js'
 import DreamTransaction from '../../../dream/DreamTransaction.js'
 import pascalize from '../../../helpers/pascalize.js'
-import { DecoratorContext } from '../../DecoratorContextType.js'
+import { createFieldDecorator } from '../../helpers/decoratorAdapter.js'
 import { STI_SCOPE_NAME } from '../../class/STI.js'
 import { afterCreateImplementation } from '../lifecycle/AfterCreate.js'
 import { afterCreateCommitImplementation } from '../lifecycle/AfterCreateCommit.js'
@@ -17,15 +17,10 @@ import afterUpdateSortable from './hooks/afterSortableUpdate.js'
 import beforeSortableSave from './hooks/beforeSortableSave.js'
 
 export default function Sortable(opts: SortableOpts = {}): any {
-  return function (_: undefined, context: DecoratorContext) {
-    const key = context.name
+  return createFieldDecorator<Dream>((dream, key, dreamClass) => {
+    if (!dreamClass['globallyInitializingDecorators']) return
 
-    context.addInitializer(function (this: Dream) {
-      const dream = this
-      const dreamClass: typeof Dream = dream.constructor as typeof Dream
-      if (!dreamClass['globallyInitializingDecorators']) return
-
-      if (!Object.getOwnPropertyDescriptor(dreamClass, 'sortableFields')) {
+    if (!Object.getOwnPropertyDescriptor(dreamClass, 'sortableFields')) {
         // This pattern allows `sortableFields` on a base STI class and on
         // child STI classes. The new `sortableFields` property will be created
         // on the child STI class, but it will include all the `sortableFields`
@@ -147,9 +142,8 @@ export default function Sortable(opts: SortableOpts = {}): any {
       afterUpdateImplementation(dream, afterUpdateMethodName)
       afterUpdateCommitImplementation(dream, afterUpdateCommitMethodName)
       afterDestroyImplementation(dream, afterDestroyMethodName)
-      afterDestroyCommitImplementation(dream, afterDestroyCommitMethodName)
-    })
-  }
+    afterDestroyCommitImplementation(dream, afterDestroyCommitMethodName)
+  })
 }
 
 interface SortableOpts {

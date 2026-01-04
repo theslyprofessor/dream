@@ -1,6 +1,6 @@
 import Dream from '../../../Dream.js'
 import { ValidationStatement, ValidationType } from '../../../types/validation.js'
-import { DecoratorContext } from '../../DecoratorContextType.js'
+import { createFieldDecorator } from '../../helpers/decoratorAdapter.js'
 
 export default function Validates<
   VT extends ValidationType,
@@ -12,13 +12,9 @@ export default function Validates<
         ? string | RegExp
         : never,
 >(type: VT, args?: VTArgs): any {
-  return function (_: undefined, context: DecoratorContext) {
-    const key = context.name
-
-    context.addInitializer(function (this: Dream) {
-      validatesImplementation(this, key, type, args)
-    })
-  }
+  return createFieldDecorator<Dream>((target, key) => {
+    validatesImplementation(target, key, type, args)
+  })
 }
 
 export function validatesImplementation<

@@ -7,7 +7,7 @@ import {
   PolymorphicHasOneOptions,
 } from '../../../types/associations/hasOne.js'
 import { GlobalModelNameTableMap } from '../../../types/dream.js'
-import { DecoratorContext } from '../../DecoratorContextType.js'
+import { wrapFieldDecorator } from '../../helpers/decoratorAdapter.js'
 import {
   applyGetterAndSetter,
   associationPrimaryKeyAccessors,
@@ -94,70 +94,64 @@ export default function HasOne<BaseInstance extends Dream, AssociationGlobalName
     withoutDefaultScopes,
   } = opts as any
 
-  return function (_: undefined, context: DecoratorContext) {
-    const key = context.name
+  return wrapFieldDecorator<BaseInstance>((target, key, dreamClass) => {
+    if (!dreamClass['globallyInitializingDecorators']) {
+      /**
+       * Modern Javascript applies implicit accessors to instance properties
+       * that don't have an accessor explicitly defined in the class definition.
+       * The instance accessors shadow prototype accessors.
+       * `addInitializer` is called by Decorators after an instance has been fully
+       * constructed. We leverage this opportunity to delete the instance accessors
+       * so that the prototype accessors applied by this decorator can be reached.
+       */
+      delete (target as any)[key]
+      return
+    }
 
-    context.addInitializer(function (this: BaseInstance) {
-      const target = this
-      const dreamClass: typeof Dream = target.constructor as typeof Dream
-      if (!dreamClass['globallyInitializingDecorators']) {
-        /**
-         * Modern Javascript applies implicit accessors to instance properties
-         * that don't have an accessor explicitly defined in the class definition.
-         * The instance accessors shadow prototype accessors.
-         * `addInitializer` is called by Decorators after an instance has been fully
-         * constructed. We leverage this opportunity to delete the instance accessors
-         * so that the prototype accessors applied by this decorator can be reached.
-         */
-        delete (this as any)[key]
-        return
-      }
-
-      validateHasStatementArgs({
-        dreamClass,
-        dependent: dependent ?? null,
-        methodName: key,
-        and: and ?? null,
-      })
-
-      const partialAssociation = associationPrimaryKeyAccessors(
-        {
-          modelCB: () => lookupModelByGlobalNameOrNames(globalAssociationNameOrNames as string | string[]),
-          as: key,
-          dependent,
-          globalAssociationNameOrNames,
-          and,
-          andNot,
-          andAny,
-          polymorphic,
-          primaryKeyOverride,
-          selfAnd,
-          selfAndNot,
-          source: source || key,
-          through,
-          type: 'HasOne',
-          withoutDefaultScopes,
-        } as any,
-        dreamClass
-      )
-
-      const association = {
-        ...partialAssociation,
-        foreignKey() {
-          return finalForeignKey(foreignKey, dreamClass, partialAssociation)
-        },
-        foreignKeyTypeField() {
-          return foreignKeyTypeField(foreignKey, dreamClass, partialAssociation)
-        },
-      } as HasOneStatement<any, any, any, any>
-
-      if (!Object.getOwnPropertyDescriptor(dreamClass, 'associationMetadataByType'))
-        dreamClass['associationMetadataByType'] = blankAssociationsFactory(dreamClass)
-      ;(dreamClass['associationMetadataByType']['hasOne'] as HasOneStatement<any, any, any, any>[]).push(
-        association
-      )
-
-      applyGetterAndSetter(target, association)
+    validateHasStatementArgs({
+      dreamClass,
+      dependent: dependent ?? null,
+      methodName: key,
+      and: and ?? null,
     })
-  }
+
+    const partialAssociation = associationPrimaryKeyAccessors(
+      {
+        modelCB: () => lookupModelByGlobalNameOrNames(globalAssociationNameOrNames as string | string[]),
+        as: key,
+        dependent,
+        globalAssociationNameOrNames,
+        and,
+        andNot,
+        andAny,
+        polymorphic,
+        primaryKeyOverride,
+        selfAnd,
+        selfAndNot,
+        source: source || key,
+        through,
+        type: 'HasOne',
+        withoutDefaultScopes,
+      } as any,
+      dreamClass
+    )
+
+    const association = {
+      ...partialAssociation,
+      foreignKey() {
+        return finalForeignKey(foreignKey, dreamClass, partialAssociation)
+      },
+      foreignKeyTypeField() {
+        return foreignKeyTypeField(foreignKey, dreamClass, partialAssociation)
+      },
+    } as HasOneStatement<any, any, any, any>
+
+    if (!Object.getOwnPropertyDescriptor(dreamClass, 'associationMetadataByType'))
+      dreamClass['associationMetadataByType'] = blankAssociationsFactory(dreamClass)
+    ;(dreamClass['associationMetadataByType']['hasOne'] as HasOneStatement<any, any, any, any>[]).push(
+      association
+    )
+
+    applyGetterAndSetter(target, association)
+  })
 }
