@@ -3094,7 +3094,9 @@ export default class Dream {
       // for each of the properties
       if (this.getAttribute(column as any) === undefined) this.setAttribute(column as any, undefined)
 
-      if (!Object.getOwnPropertyDescriptor(dreamPrototype, column)?.set) {
+      const existingDescriptor = Object.getOwnPropertyDescriptor(dreamPrototype, column)
+      // Skip if property already has a setter OR is not configurable (TC39/Bun class fields)
+      if (!existingDescriptor?.set && existingDescriptor?.configurable !== false) {
         if (isJsonColumn(this.constructor as typeof Dream, column)) {
           // handle JSON columns
           Object.defineProperty(dreamPrototype, column, {
